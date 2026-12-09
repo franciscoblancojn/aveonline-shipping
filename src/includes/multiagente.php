@@ -314,6 +314,14 @@ function AVSHME_multiagente_page()
         $tab = 'producto';
     }
     $taxonomy = $tabs[$tab]['taxonomy'];
+    $refreshed = false;
+    if (isset($_POST['avshme_multiagente_refresh'])) {
+        if (isset($_POST['avshme_multiagente_refresh_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['avshme_multiagente_refresh_nonce'])), 'avshme_multiagente_refresh')) {
+            $refresh_api = new AveonlineAPI(get_option('woocommerce_wc_aveonline_shipping_settings', array()));
+            $refresh_api->clearAgentes();
+            $refreshed = true;
+        }
+    }
     $saved = isset($_POST['avshme_multiagente_submit']) ? AVSHME_multiagente_save($tab, $taxonomy) : null;
 
     $settings = get_option('woocommerce_wc_aveonline_shipping_settings', array());
@@ -368,6 +376,12 @@ function AVSHME_multiagente_page()
     <div class="avshme-multiagente">
         <h1 class="wp-heading-inline">Configurar Multiagentes</h1>
 
+        <?php if ($refreshed) : ?>
+            <div class="notice notice-success inline">
+                <p>Lista de agentes actualizada desde Aveonline.</p>
+            </div>
+        <?php endif; ?>
+
         <?php if ($saved === true) : ?>
             <div class="notice notice-success inline">
                 <p>Agentes guardados.</p>
@@ -401,6 +415,10 @@ function AVSHME_multiagente_page()
                 <strong>Agente por defecto:</strong> <?= esc_html($default_label) ?>
                 (<a href="<?= esc_url($settings_url) ?>">cambiar</a>)
             </p>
+            <form method="post" action="<?= esc_url($page_url) ?>">
+                <?php wp_nonce_field('avshme_multiagente_refresh', 'avshme_multiagente_refresh_nonce'); ?>
+                <button type="submit" name="avshme_multiagente_refresh" value="1" class="button">Actualizar agentes desde Aveonline</button>
+            </form>
             <?= AVSHME_multiagente_help_html() ?>
         </div>
 

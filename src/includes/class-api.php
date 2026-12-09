@@ -42,6 +42,7 @@ function load_AveonlineAPI()
         private $TIME_MIN_RENEW_AUTH = 10 * MINUTE_IN_SECONDS;
         private $tokenRejected = false;
         private $KEY_AGENTES = AVSHME_KEY . "_AGENTES_SAVE";
+        private $TIME_CACHE_AGENTES = 10 * MINUTE_IN_SECONDS;
         private $KEY_TRANSPORTADORA = AVSHME_KEY . "_TRANSPORTADORA_SAVE";
 
         private function getAgente($data = array())
@@ -188,6 +189,10 @@ function load_AveonlineAPI()
                     return null;
                 }
 
+                if (!isset($agentes->saved_at) || time() - (int) $agentes->saved_at > $this->TIME_CACHE_AGENTES) {
+                    return null;
+                }
+
                 return $agentes;
             } catch (\Throwable $th) {
                 return null;
@@ -200,6 +205,8 @@ function load_AveonlineAPI()
                 if (!$agentes || !isset($agentes->status) || $agentes->status !== "ok") {
                     return;
                 }
+
+                $agentes->saved_at = time();
 
                 update_option(
                     $this->KEY_AGENTES,
