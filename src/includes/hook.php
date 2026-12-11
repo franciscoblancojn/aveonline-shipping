@@ -63,30 +63,39 @@ function AVSHME_add_JS_CSS_footer()
                 }
             }
 
-            function getCedulaInput() {
-                var els = document.querySelectorAll('#cedula');
-                if (!els.length) return null;
-                for (var i = 0; i < els.length; i++) {
-                    if (els[i].value.trim() !== '') return els[i];
+            function getCedulaInputs() {
+                var inputs = [];
+                var billing = document.querySelectorAll('#cedula');
+                for (var i = 0; i < billing.length; i++) {
+                    if (billing[i].value.trim() !== '' || i === billing.length - 1) {
+                        inputs.push(billing[i]);
+                        break;
+                    }
                 }
-                return els[0];
+                var check = document.getElementById('ship-to-different-address-checkbox');
+                var shipping = document.getElementById('shipping_cedula');
+                if (check && check.checked && shipping) {
+                    inputs.push(shipping);
+                }
+                return inputs;
+            }
+
+            function validateCedulaValue(val) {
+                if (!val) return 'Por favor ingrese la cédula';
+                if (!/^\d+$/.test(val)) return 'La cédula debe ser numérica';
+                if (val.length < 6) return 'La cédula debe tener al menos 6 dígitos';
+                if (parseInt(val, 10) <= 0) return 'La cédula debe ser mayor a 0';
+                return null;
             }
 
             jQuery(function($) {
                 // Cedula client-side validation for classic checkout
                 $('form.checkout').on('checkout_place_order', function() {
-                    var cedulaInput = getCedulaInput();
-                    if (!cedulaInput) return true;
-                    var val = cedulaInput.value.trim();
+                    var inputs = getCedulaInputs();
+                    if (!inputs.length) return true;
                     var error = null;
-                    if (!val) {
-                        error = 'Por favor ingrese la cédula';
-                    } else if (!/^\d+$/.test(val)) {
-                        error = 'La cédula debe ser numérica';
-                    } else if (val.length < 6) {
-                        error = 'La cédula debe tener al menos 6 dígitos';
-                    } else if (parseInt(val, 10) <= 0) {
-                        error = 'La cédula debe ser mayor a 0';
+                    for (var i = 0; i < inputs.length && !error; i++) {
+                        error = validateCedulaValue(inputs[i].value.trim());
                     }
                     if (error) {
                         var $form = $('form.checkout');

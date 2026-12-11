@@ -19,30 +19,75 @@ function AVSHME_validate_cedula_value($cedula)
 
 //cedula
 //add
-add_action('woocommerce_before_order_notes', 'AVSHME_cedula_checkout', 10, 1);
-function AVSHME_cedula_checkout($checkout)
+add_filter('woocommerce_checkout_fields', 'AVSHME_cedula_checkout_fields', 20, 1);
+function AVSHME_cedula_checkout_fields($fields)
 {
-    if (isActiveAveonlineShipping()) {
-        $current_user   = wp_get_current_user();
-        $cedula = isset($current_user->cedula) ? $current_user->cedula : '';
+    if (!isActiveAveonlineShipping() || !isset($fields['billing'])) {
+        return $fields;
+    }
+    $current_user = wp_get_current_user();
+    $cedula = isset($current_user->cedula) ? $current_user->cedula : '';
 
-        woocommerce_form_field('cedula', array(
+    if (isset($fields['shipping'])) {
+        $fields['shipping']['shipping_cedula'] = array(
             'type'        => 'text',
-            'label'       => __('Cédula'),
+            'label'       => __('Cédula de quien recibe'),
             'required'    => true,
             'default'     => $cedula,
-            'description' => __('Ingresa tu número de cédula para procesar el envío.'),
-        ), $checkout->get_value('cedula'));
+            'class'       => array('form-row-wide'),
+            'priority'    => 25,
+            'description' => __('Ingresa la cédula de quien recibe el envío.'),
+        );
     }
+
+    $fields['billing']['cedula'] = array(
+        'type'        => 'text',
+        'label'       => __('Cédula'),
+        'required'    => true,
+        'default'     => $cedula,
+        'class'       => array('form-row-wide'),
+        'priority'    => 25,
+        'description' => __('Ingresa tu número de cédula para procesar el envío.'),
+    );
+    return $fields;
 }
+//cedula efectiva
+function AVSHME_ship_to_different_address_posted()
+{
+    return !empty($_POST['ship_to_different_address'])
+        && function_exists('wc_ship_to_billing_address_only')
+        && !wc_ship_to_billing_address_only()
+        && WC()->cart
+        && WC()->cart->needs_shipping_address();
+}
+
+function AVSHME_get_effective_cedula_posted()
+{
+    if (AVSHME_ship_to_different_address_posted()) {
+        $shipping = trim((string) ($_POST['shipping_cedula'] ?? ''));
+        if ($shipping !== '') {
+            return $shipping;
+        }
+    }
+    return trim((string) ($_POST['cedula'] ?? ''));
+}
+
 //valiadate
 add_action('woocommerce_checkout_process', 'validate_AVSHME_cedula_checkout', 10, 1);
 function validate_AVSHME_cedula_checkout()
 {
-    if (isActiveAveonlineShipping()) {
-        $error = AVSHME_validate_cedula_value($_POST['cedula'] ?? '');
+    if (!isActiveAveonlineShipping()) {
+        return;
+    }
+    $values = array(trim((string) ($_POST['cedula'] ?? '')));
+    if (AVSHME_ship_to_different_address_posted()) {
+        $values[] = trim((string) ($_POST['shipping_cedula'] ?? ''));
+    }
+    foreach ($values as $value) {
+        $error = $value === '' ? null : AVSHME_validate_cedula_value($value);
         if ($error) {
             wc_add_notice($error, 'error');
+            return;
         }
     }
 }
@@ -50,7 +95,8 @@ function validate_AVSHME_cedula_checkout()
 add_action('woocommerce_checkout_update_order_meta', 'save_AVSHME_cedula_checkout', 10, 1);
 function save_AVSHME_cedula_checkout($order_id)
 {
-    if ($_POST['cedula']) AVSHME_update_options($order_id, '_cedula', esc_attr($_POST['cedula']));
+    $cedula = AVSHME_get_effective_cedula_posted();
+    if ($cedula !== '') AVSHME_update_options($order_id, '_cedula', esc_attr($cedula));
 }
 //show
 add_action('woocommerce_admin_order_data_after_billing_address', 'show_AVSHME_cedula_checkout', 10, 1);
