@@ -968,7 +968,7 @@ function AVSHME_log_default_chosen_method($method, $rates, $chosen_method)
         "previous_exists" => ($chosen_method && is_array($rates) && isset($rates[$chosen_method])) ? 1 : 0,
         "rates_count"   => is_array($rates) ? count($rates) : 0,
     ));
-    if (empty($rates) && !empty($chosen_method)) {
+    if (!empty($chosen_method) && (empty($rates) || isset($rates[$chosen_method]))) {
         return $chosen_method;
     }
     return $method;
