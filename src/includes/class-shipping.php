@@ -968,6 +968,13 @@ function AVSHME_log_default_chosen_method($method, $rates, $chosen_method)
         "previous_exists" => ($chosen_method && is_array($rates) && isset($rates[$chosen_method])) ? 1 : 0,
         "rates_count"   => is_array($rates) ? count($rates) : 0,
     ));
+    if (!empty($_POST['shipping_method'])) {
+        $posted = (array) wc_clean(wp_unslash($_POST['shipping_method']));
+        $posted_method = reset($posted);
+        if (is_string($posted_method) && is_array($rates) && isset($rates[$posted_method])) {
+            return $posted_method;
+        }
+    }
     if (!empty($chosen_method) && (empty($rates) || isset($rates[$chosen_method]))) {
         return $chosen_method;
     }
