@@ -775,7 +775,9 @@ function aveonline_shipping_method()
             try {
                 $cotizadorCarrito = isset($this->settings['cotizadorCarrito']) && $this->settings['cotizadorCarrito'] === 'yes';
                 $isCart = is_cart() || !empty($_POST['calc_shipping']);
-                if (!is_checkout() && !($isCart && $cotizadorCarrito) && !defined('REST_REQUEST')) {
+                $skipByContext = !is_checkout() && !($isCart && $cotizadorCarrito) && !defined('REST_REQUEST');
+                AVSHME_log_chosen_shipping($skipByContext ? 'SKIP_CONTEXT' : 'CALCULATE', $package);
+                if ($skipByContext) {
                     return;
                 }
                 if (
@@ -935,6 +937,40 @@ function AVSHME_fix_cart_url($url)
     return $url;
 }
 add_filter('woocommerce_get_cart_url', 'AVSHME_fix_cart_url');
+
+function AVSHME_log_chosen_shipping($stage, $package = array())
+{
+    $chosen = WC()->session ? WC()->session->get('chosen_shipping_methods', array()) : array();
+    AVSHME_addLogAveonline(array(
+        "type"      => "DIAG_CHOSEN_SHIPPING",
+        "stage"     => $stage,
+        "time"      => current_time('mysql'),
+        "chosen"    => $chosen,
+        "is_cart"   => is_cart() ? 1 : 0,
+        "is_checkout" => is_checkout() ? 1 : 0,
+        "rest"      => defined('REST_REQUEST') ? 1 : 0,
+        "ajax"      => wp_doing_ajax() ? 1 : 0,
+        "wc_ajax"   => isset($_GET['wc-ajax']) ? sanitize_text_field(wp_unslash($_GET['wc-ajax'])) : null,
+        "uri"       => isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : null,
+        "posted"    => isset($_POST['shipping_method']) ? wc_clean(wp_unslash($_POST['shipping_method'])) : null,
+        "context"   => isset($package['avshme_context']) ? $package['avshme_context'] : null,
+    ));
+}
+
+function AVSHME_log_default_chosen_method($method, $rates, $chosen_method)
+{
+    AVSHME_log_chosen_shipping('WC_CHOSEN_METHOD_FILTER');
+    AVSHME_addLogAveonline(array(
+        "type"          => "DIAG_CHOSEN_SHIPPING",
+        "stage"         => "WC_DEFAULT_RESULT",
+        "previous"      => $chosen_method,
+        "result"        => $method,
+        "previous_exists" => ($chosen_method && is_array($rates) && isset($rates[$chosen_method])) ? 1 : 0,
+        "rates_count"   => is_array($rates) ? count($rates) : 0,
+    ));
+    return $method;
+}
+add_filter('woocommerce_shipping_chosen_method', 'AVSHME_log_default_chosen_method', 99, 3);
 
 function AVSHME_shipping_package_context($packages)
 {
