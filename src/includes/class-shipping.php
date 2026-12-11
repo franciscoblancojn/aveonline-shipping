@@ -975,6 +975,27 @@ function AVSHME_log_default_chosen_method($method, $rates, $chosen_method)
 }
 add_filter('woocommerce_shipping_chosen_method', 'AVSHME_log_default_chosen_method', 99, 3);
 
+function AVSHME_log_final_chosen_shipping()
+{
+    if (!function_exists('WC') || !WC()->session) {
+        return;
+    }
+    $wc_ajax = isset($_GET['wc-ajax']) ? sanitize_text_field(wp_unslash($_GET['wc-ajax'])) : '';
+    if (!in_array($wc_ajax, array('update_shipping_method', 'update_order_review'), true) && empty($_POST['calc_shipping'])) {
+        return;
+    }
+    AVSHME_addLogAveonline(array(
+        "type"     => "DIAG_CHOSEN_SHIPPING",
+        "stage"    => "FINAL_ON_SHUTDOWN",
+        "time"     => current_time('mysql'),
+        "wc_ajax"  => $wc_ajax,
+        "calc"     => !empty($_POST['calc_shipping']) ? 1 : 0,
+        "posted"   => isset($_POST['shipping_method']) ? wc_clean(wp_unslash($_POST['shipping_method'])) : null,
+        "final"    => WC()->session->get('chosen_shipping_methods', array()),
+    ));
+}
+add_action('shutdown', 'AVSHME_log_final_chosen_shipping');
+
 function AVSHME_sync_billing_with_cart_calculator()
 {
     if (!function_exists('WC') || !WC()->customer) {
