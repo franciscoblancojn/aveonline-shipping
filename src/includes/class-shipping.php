@@ -968,9 +968,33 @@ function AVSHME_log_default_chosen_method($method, $rates, $chosen_method)
         "previous_exists" => ($chosen_method && is_array($rates) && isset($rates[$chosen_method])) ? 1 : 0,
         "rates_count"   => is_array($rates) ? count($rates) : 0,
     ));
+    if (empty($rates) && !empty($chosen_method)) {
+        return $chosen_method;
+    }
     return $method;
 }
 add_filter('woocommerce_shipping_chosen_method', 'AVSHME_log_default_chosen_method', 99, 3);
+
+function AVSHME_sync_billing_with_cart_calculator()
+{
+    if (!function_exists('WC') || !WC()->customer) {
+        return;
+    }
+    $customer = WC()->customer;
+    $city = $customer->get_shipping_city();
+    $state = $customer->get_shipping_state();
+    if (empty($city) || empty($state)) {
+        return;
+    }
+    $customer->set_billing_location(
+        $customer->get_shipping_country(),
+        $state,
+        $customer->get_shipping_postcode(),
+        $city
+    );
+    $customer->save();
+}
+add_action('woocommerce_calculated_shipping', 'AVSHME_sync_billing_with_cart_calculator');
 
 function AVSHME_shipping_package_context($packages)
 {
