@@ -113,6 +113,39 @@ function AVSHME_add_JS_CSS_footer()
                 });
             });
 
+            function avshmeEffectiveCedula() {
+                var billing = document.getElementById('cedula');
+                var shipping = document.getElementById('shipping_cedula');
+                var check = document.getElementById('ship-to-different-address-checkbox');
+                if (check && check.checked && shipping && shipping.value.trim() !== '') {
+                    return shipping.value.trim();
+                }
+                return billing ? billing.value.trim() : '';
+            }
+
+            function avshmeSyncForeignCedula() {
+                var foreign = document.getElementById('billing_id');
+                if (!foreign) return;
+                if (!document.getElementById('avshme-hide-billing-id')) {
+                    var st = document.createElement('style');
+                    st.id = 'avshme-hide-billing-id';
+                    st.textContent = '#billing_id_field{display:none !important}';
+                    document.head.appendChild(st);
+                }
+                var value = avshmeEffectiveCedula();
+                if (value !== '') foreign.value = value;
+            }
+
+            jQuery(function($) {
+                avshmeSyncForeignCedula();
+                $(document.body).on('input change', '#cedula, #shipping_cedula, #ship-to-different-address-checkbox', avshmeSyncForeignCedula);
+                $(document.body).on('updated_checkout', avshmeSyncForeignCedula);
+                $('form.checkout').on('checkout_place_order', function() {
+                    avshmeSyncForeignCedula();
+                    return true;
+                });
+            });
+
             function updateHiddenPaymentMethod(id) {
                 var field = document.getElementById('ave_id_payment_method');
                 if (field) field.value = id || '';

@@ -51,6 +51,84 @@ function AVSHME_cedula_checkout_fields($fields)
     );
     return $fields;
 }
+//recordar cedula (como el nombre)
+function AVSHME_cedula_remembered_keys()
+{
+    return array('cedula', 'shipping_cedula');
+}
+
+add_action('woocommerce_checkout_update_order_review', 'AVSHME_cedula_remember_session', 10, 1);
+function AVSHME_cedula_remember_session($post_data)
+{
+    if (!isActiveAveonlineShipping() || !WC()->session) {
+        return;
+    }
+    $posted = array();
+    parse_str((string) $post_data, $posted);
+    $saved = (array) WC()->session->get('avshme_cedula', array());
+    foreach (AVSHME_cedula_remembered_keys() as $key) {
+        if (isset($posted[$key]) && is_string($posted[$key]) && trim($posted[$key]) !== '') {
+            $saved[$key] = sanitize_text_field(wp_unslash($posted[$key]));
+        }
+    }
+    WC()->session->set('avshme_cedula', $saved);
+}
+
+add_filter('woocommerce_checkout_get_value', 'AVSHME_cedula_prefill', 10, 2);
+function AVSHME_cedula_prefill($value, $input)
+{
+    if (!is_null($value) || !in_array($input, AVSHME_cedula_remembered_keys(), true) || !isActiveAveonlineShipping()) {
+        return $value;
+    }
+    $saved = WC()->session ? (array) WC()->session->get('avshme_cedula', array()) : array();
+    if (!empty($saved[$input])) {
+        return $saved[$input];
+    }
+    if (is_user_logged_in()) {
+        $meta = get_user_meta(get_current_user_id(), $input, true);
+        if (is_string($meta) && $meta !== '') {
+            return $meta;
+        }
+    }
+    return $value;
+}
+
+add_action('woocommerce_checkout_update_customer', 'AVSHME_cedula_save_customer', 10, 2);
+function AVSHME_cedula_save_customer($customer, $data)
+{
+    if (!isActiveAveonlineShipping()) {
+        return;
+    }
+    $billing = trim((string) ($_POST['cedula'] ?? ''));
+    if ($billing !== '') {
+        $customer->update_meta_data('cedula', sanitize_text_field(wp_unslash($billing)));
+    }
+}
+
+//campo de cedula de terceros (billing_id, p. ej. Addi): se oculta y se llena con nuestra cedula
+add_filter('woocommerce_checkout_fields', 'AVSHME_foreign_cedula_not_required', 9999, 1);
+function AVSHME_foreign_cedula_not_required($fields)
+{
+    if (isActiveAveonlineShipping() && isset($fields['billing']['billing_id'])) {
+        $fields['billing']['billing_id']['required'] = false;
+    }
+    return $fields;
+}
+
+add_filter('woocommerce_checkout_posted_data', 'AVSHME_foreign_cedula_posted_data', 20, 1);
+function AVSHME_foreign_cedula_posted_data($data)
+{
+    if (!isActiveAveonlineShipping() || !is_array($data) || !array_key_exists('billing_id', $data)) {
+        return $data;
+    }
+    $cedula = AVSHME_get_effective_cedula_posted();
+    if ($cedula !== '') {
+        $data['billing_id'] = sanitize_text_field($cedula);
+        $_POST['billing_id'] = $data['billing_id'];
+    }
+    return $data;
+}
+
 //cedula efectiva
 function AVSHME_ship_to_different_address_posted()
 {
