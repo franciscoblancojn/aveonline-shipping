@@ -698,47 +698,61 @@ function load_AveonlineAPI()
             $order_id = $order->get_id();
             $productos = [];
             $dscontenido = "";
-            $id_products_ignore = [];
-            foreach ($order->get_items() as $item_id => $item) {
-                $product_id         = $item->get_product_id();
-                $id_products_ignore_by_product     = get_post_meta($product_id, '_product_group_exclude', true);
-                $id_products_ignore_by_product = explode(",", "$id_products_ignore_by_product");
-                $id_products_ignore = array_merge($id_products_ignore, $id_products_ignore_by_product);
-            }
-            foreach ($order->get_items() as $item_id => $item) {
-                $product_id         = $item->get_product_id();
-                $variation_id       = $item->get_variation_id();
-                $subtotal           = $item->get_subtotal();
-                $total              = $item->get_total();
-
-                if ($variation_id != 0) {
-                    $product_id = $variation_id;
+            if (!empty($data['productos']) && is_array($data['productos'])) {
+                foreach ($data['productos'] as $p) {
+                    $nombre = isset($p['name']) ? $p['name'] : (isset($p['nombre']) ? $p['nombre'] : '');
+                    $productos[] = array(
+                        "alto"              => $p['alto'],
+                        "largo"             => $p['largo'],
+                        "ancho"             => $p['ancho'],
+                        "peso"              => $p['peso'],
+                        "unidades"          => $p['unidades'],
+                        "nombre"            => $nombre,
+                        "ref"               => isset($p['ref']) ? $p['ref'] : '',
+                        "urlProducto"       => isset($p['urlProducto']) ? $p['urlProducto'] : true,
+                        "valorDeclarado"    => $p['valorDeclarado']
+                    );
+                    $dscontenido .= $nombre . ",";
                 }
-                if (in_array($product_id, $id_products_ignore)) {
-                    continue;
+            } else {
+                $id_products_ignore = AVSHME_get_group_exclude_ids(array_map(function ($item) {
+                    return $item->get_product_id();
+                }, $order->get_items()));
+                foreach ($order->get_items() as $item_id => $item) {
+                    $product_id         = $item->get_product_id();
+                    $variation_id       = $item->get_variation_id();
+                    $subtotal           = $item->get_subtotal();
+                    $total              = $item->get_total();
+
+                    if ($variation_id != 0) {
+                        $product_id = $variation_id;
+                    }
+                    if (in_array((int) $product_id, $id_products_ignore, true) || AVSHME_order_item_is_combo_child($item)) {
+                        continue;
+                    }
+
+                    $_product           = wc_get_product($product_id);
+
+                    $_valor_declarado     = get_post_meta($product_id, '_custom_valor_declarado', true);
+                    if (0 == floatval($_valor_declarado)) {
+                        $_valor_declarado = $_product->get_price();
+                    }
+
+                    $discount =  $subtotal == 0 ? 1 : $total / $subtotal;
+
+                    $productos[] = array(
+                        "alto"              => $_product->get_height(),
+                        "largo"             => $_product->get_length(),
+                        "ancho"             => $_product->get_width(),
+                        "peso"              => $_product->get_weight(),
+                        "unidades"          => $item->get_quantity(),
+                        "nombre"            => $item->get_name(),
+                        "ref"               => $_product->get_sku(),
+                        "urlProducto"       => $_product->get_reviews_allowed(),
+                        "valorDeclarado"    => floatval($_valor_declarado) * $discount
+                    );
+                    $dscontenido .= $item->get_name() . ",";
                 }
-
-                $_product           = wc_get_product($product_id);
-
-                $_valor_declarado     = get_post_meta($product_id, '_custom_valor_declarado', true);
-                if (0 == floatval($_valor_declarado)) {
-                    $_valor_declarado = $_product->get_price();
-                }
-
-                $discount =  $subtotal == 0 ? 1 : $total / $subtotal;
-
-                $productos[] = array(
-                    "alto"              => $_product->get_height(),
-                    "largo"             => $_product->get_length(),
-                    "ancho"             => $_product->get_width(),
-                    "peso"              => $_product->get_weight(),
-                    "unidades"          => $item->get_quantity(),
-                    "nombre"            => $item->get_name(),
-                    "ref"               => $_product->get_sku(),
-                    "urlProducto"       => $_product->get_reviews_allowed(),
-                    "valorDeclarado"    => floatval($_valor_declarado) * $discount
-                );
-                $dscontenido .= $item->get_name() . ",";
             }
             $telefono = $order->get_billing_phone();
             if (empty($telefono) || !is_string($telefono)) {

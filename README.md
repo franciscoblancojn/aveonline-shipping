@@ -8,7 +8,7 @@
 
 **Tested up to:** 6.7
 
-**Version:** 4.11.13
+**Version:** 4.11.14
 
 **License:** GPLv2 or later
 

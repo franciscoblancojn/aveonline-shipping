@@ -846,11 +846,15 @@ function aveonline_shipping_method()
                 ));
                 $productos = [];
                 $product_ids = [];
+                $id_products_ignore = AVSHME_get_group_exclude_ids(wp_list_pluck($package["contents"], 'product_id'));
                 //recorre products
                 foreach ($package["contents"] as $clave => $valor) {
                     $product_ids[] = $valor["product_id"];
                     if ($valor['variation_id'] != 0) {
                         $valor["product_id"] = $valor['variation_id'];
+                    }
+                    if (AVSHME_cart_item_is_combo_child($valor) || in_array((int) $valor["product_id"], $id_products_ignore, true)) {
+                        continue;
                     }
                     $_product           = wc_get_product($valor["product_id"]);
                     $_valor_declarado     = get_post_meta($valor["product_id"], '_custom_valor_declarado', true);
